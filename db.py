@@ -64,11 +64,23 @@ CREATE TABLE IF NOT EXISTS settlements (
     settled_at  DATETIME NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
+CREATE TABLE IF NOT EXISTS reminders (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id    INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    sender_id   INTEGER NOT NULL REFERENCES users(id),
+    receiver_id INTEGER NOT NULL REFERENCES users(id),
+    amount      REAL NOT NULL CHECK (amount > 0),
+    message     TEXT NOT NULL DEFAULT '',
+    created_at  DATETIME NOT NULL DEFAULT (datetime('now', 'localtime')),
+    read_at     DATETIME
+);
+
 CREATE INDEX IF NOT EXISTS idx_members_user      ON group_members(user_id);
 CREATE INDEX IF NOT EXISTS idx_expenses_group    ON expenses(group_id, expense_date);
 CREATE INDEX IF NOT EXISTS idx_splits_expense    ON expense_splits(expense_id);
 CREATE INDEX IF NOT EXISTS idx_splits_user       ON expense_splits(user_id);
 CREATE INDEX IF NOT EXISTS idx_settlements_group ON settlements(group_id);
+CREATE INDEX IF NOT EXISTS idx_reminders_receiver ON reminders(receiver_id, read_at);
 """
 
 

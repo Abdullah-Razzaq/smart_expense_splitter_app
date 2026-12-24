@@ -26,6 +26,7 @@ UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
 IMAGE_TYPES = {"png": "PNG", "jpg": "JPEG", "jpeg": "JPEG", "webp": "WEBP"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 50_000_000
+REMINDER_WAIT = "-24 hours"  # one reminder per person, per group, in this window
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]{2,}")
 
 
@@ -189,6 +190,12 @@ def is_member(group_id, user_id):
         return False
     return get_db().execute("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?",
                             (group_id, user_id)).fetchone() is not None
+
+
+def group_plan(group_id):
+    """The current simplified payments of a group."""
+    members = get_member_totals(get_db(), group_id)
+    return simplify_debts({m["id"]: m["balance"] for m in members})
 
 
 # ---------------------------------------------------------------------------
@@ -367,6 +374,15 @@ def group_details(group_id):
     for payment in plan:
         payment["from_name"] = names[payment["from_id"]]
         payment["to_name"] = names[payment["to_id"]]
+        payment["reminded_at"] = None
+        payment["can_remind"] = False
+        if g.user["id"] in (payment["from_id"], payment["to_id"]):  # reminders are private to the pair
+            payment["reminded_at"] = conn.execute(
+                """SELECT MAX(created_at) FROM reminders
+                   WHERE group_id = ? AND sender_id = ? AND receiver_id = ?""",
+                (group_id, payment["to_id"], payment["from_id"])).fetchone()[0]
+            payment["can_remind"] = (payment["to_id"] == g.user["id"]
+                                     and not reminded_recently(group_id, payment["from_id"]))
 
     settlements = [dict(row) for row in conn.execute(
         """SELECT t.id, t.payer_id, p.name AS payer_name, t.receiver_id, r.name AS receiver_name,
@@ -527,9 +543,95 @@ def settle(group_id):
     settlement_id = conn.execute(
         "INSERT INTO settlements (group_id, payer_id, receiver_id, amount) VALUES (?, ?, ?, ?)",
         (group_id, payer_id, receiver_id, amount)).lastrowid
+    # The debt was just paid, so old reminders about it are finished.
+    conn.execute("""UPDATE reminders SET read_at = datetime('now', 'localtime')
+                    WHERE group_id = ? AND sender_id = ? AND receiver_id = ? AND read_at IS NULL""",
+                 (group_id, receiver_id, payer_id))
     conn.commit()
     return jsonify(settlement={"id": settlement_id, "payer_id": payer_id, "receiver_id": receiver_id,
                                "amount": amount}), 201
+
+
+# ---------------------------------------------------------------------------
+# API: payment reminders
+# ---------------------------------------------------------------------------
+def reminded_recently(group_id, debtor_id):
+    """True if the current user reminded this person within the waiting time."""
+    return get_db().execute(
+        """SELECT 1 FROM reminders WHERE group_id = ? AND sender_id = ? AND receiver_id = ?
+           AND created_at > datetime('now', 'localtime', ?)""",
+        (group_id, g.user["id"], debtor_id, REMINDER_WAIT)).fetchone() is not None
+
+
+@app.post("/api/groups/<int:group_id>/remind")
+@api_login_required
+def send_reminder(group_id):
+    """Ask someone who owes the current user to pay. Body: debtor_id, message (optional)."""
+    require_group(group_id)
+    data = json_body()
+    debtor_id = data.get("debtor_id")
+    message = text_field(data, "message", "Message", 200, required=False)
+    if not is_member(group_id, debtor_id):
+        raise ApiError("This person is not a member of this group.")
+
+    conn = get_db()
+    name = conn.execute("SELECT name FROM users WHERE id = ?", (debtor_id,)).fetchone()["name"]
+    conn.execute("BEGIN IMMEDIATE")  # so a double click cannot send two reminders
+    # The amount comes from the settle-up plan, never from the browser.
+    payment = next((p for p in group_plan(group_id)
+                    if p["from_id"] == debtor_id and p["to_id"] == g.user["id"]), None)
+    if payment is None:
+        conn.rollback()
+        raise ApiError(f"{name} has nothing to pay you in this group right now.", 409)
+    if reminded_recently(group_id, debtor_id):
+        conn.rollback()
+        raise ApiError(f"You already reminded {name} in the last 24 hours.", 429)
+    reminder_id = conn.execute(
+        "INSERT INTO reminders (group_id, sender_id, receiver_id, amount, message) VALUES (?, ?, ?, ?, ?)",
+        (group_id, g.user["id"], debtor_id, payment["amount"], message)).lastrowid
+    conn.commit()
+    return jsonify(reminder={"id": reminder_id, "debtor_id": debtor_id, "amount": payment["amount"],
+                             "message": message}), 201
+
+
+@app.get("/api/reminders")
+@api_login_required
+def list_reminders():
+    """Open reminders sent to the current user, newest first, one per group and sender."""
+    rows = get_db().execute(
+        """SELECT r.id, r.group_id, gr.name AS group_name, r.sender_id, u.name AS sender_name,
+                  r.message, r.created_at
+             FROM reminders r JOIN groups gr ON gr.id = r.group_id JOIN users u ON u.id = r.sender_id
+            WHERE r.receiver_id = ? AND r.read_at IS NULL
+            ORDER BY r.created_at DESC, r.id DESC""", (g.user["id"],)).fetchall()
+    plans, seen, reminders = {}, set(), []
+    for row in rows:
+        group_id, pair = row["group_id"], (row["group_id"], row["sender_id"])
+        if group_id not in plans:
+            plans[group_id] = {p["to_id"]: p["amount"] for p in group_plan(group_id)
+                               if p["from_id"] == g.user["id"]}
+        # Balances may have changed since, so show today's amount and hide paid debts.
+        amount = plans[group_id].get(row["sender_id"])
+        if amount and pair not in seen:
+            seen.add(pair)
+            reminders.append({**dict(row), "amount": amount})
+    return jsonify(reminders=reminders)
+
+
+@app.post("/api/reminders/<int:reminder_id>/dismiss")
+@api_login_required
+def dismiss_reminder(reminder_id):
+    """Hide a reminder, with any older ones from the same person in the same group."""
+    conn = get_db()
+    reminder = conn.execute("SELECT * FROM reminders WHERE id = ? AND receiver_id = ?",
+                            (reminder_id, g.user["id"])).fetchone()
+    if reminder is None:
+        raise ApiError("This reminder does not exist.", 404)
+    conn.execute("""UPDATE reminders SET read_at = datetime('now', 'localtime')
+                    WHERE group_id = ? AND sender_id = ? AND receiver_id = ? AND read_at IS NULL""",
+                 (reminder["group_id"], reminder["sender_id"], g.user["id"]))
+    conn.commit()
+    return jsonify(ok=True)
 
 
 # ---------------------------------------------------------------------------

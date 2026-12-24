@@ -198,8 +198,22 @@ async function loadSidebarGroups() {
   }
 }
 
+/* Number of open payment reminders, shown beside Dashboard on every page. */
+function showReminderCount(count) {
+  const badge = document.getElementById("reminder-badge");
+  badge.hidden = !count;
+  badge.textContent = count;
+  badge.setAttribute("aria-label", plural(count, "payment reminder"));
+}
+async function loadReminders() {
+  const { reminders } = await api.get("/api/reminders");
+  showReminderCount(reminders.length);
+  return reminders;
+}
+
 if (window.CURRENT_USER_ID) {
   loadSidebarGroups();
+  if (location.pathname !== "/dashboard") loadReminders().catch(() => {}); // the dashboard loads them itself
 
   document.getElementById("logout").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
     await api.post("/api/auth/logout");

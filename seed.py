@@ -63,6 +63,7 @@ GROUPS = [
              {"demo": 4200, "sara": 5500, "omar": 1500}),
         ],
         "settlements": [(1, 2, "omar", "sara", 10000)],
+        "reminder": ("sara", "demo", 7155, "Hi Hamza, please send my share of the trip when you can. Thanks!"),
     },
 ]
 
@@ -84,7 +85,7 @@ def seed(reset=False):
     try:
         with conn:  # one transaction: either everything is added or nothing is
             if reset:
-                for table in ("settlements", "expense_splits", "expenses", "group_members", "groups", "users"):
+                for table in ("reminders", "settlements", "expense_splits", "expenses", "group_members", "groups", "users"):
                     conn.execute(f"DELETE FROM {table}")  # table names are fixed above, not user input
             elif conn.execute("SELECT 1 FROM users WHERE email = ?", (USERS[0][2],)).fetchone():
                 return False
@@ -128,6 +129,13 @@ def seed(reset=False):
                         """INSERT INTO settlements (group_id, payer_id, receiver_id, amount, settled_at)
                            VALUES (?, ?, ?, ?, ?)""",
                         (group_id, ids[payer], ids[receiver], amount, f"{when} 20:00:00"))
+
+                if "reminder" in group:
+                    sender, receiver, amount, message = group["reminder"]
+                    conn.execute(
+                        """INSERT INTO reminders (group_id, sender_id, receiver_id, amount, message)
+                           VALUES (?, ?, ?, ?, ?)""",
+                        (group_id, ids[sender], ids[receiver], amount, message))
         return True
     finally:
         conn.close()

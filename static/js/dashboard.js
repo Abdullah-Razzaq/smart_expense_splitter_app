@@ -150,6 +150,36 @@ function renderRecent(expenses) {
   }).join("") : '<li class="empty-note">Expenses from all your groups will show up here.</li>';
 }
 
+// ---------- Payment reminders ----------
+function renderReminders(reminders) {
+  byId("reminders").hidden = !reminders.length;
+  byId("reminders").innerHTML = reminders.map((reminder) => `
+    <article class="reminder">
+      <svg class="icon"><use href="#i-bell"/></svg>
+      <div class="row-main">
+        <p><strong>${esc(reminder.sender_name)} asked you to pay back ${money(reminder.amount)}</strong></p>
+        ${reminder.message ? `<p>${esc(reminder.message)}</p>` : ""}
+        <p class="muted">${esc(reminder.group_name)}, ${formatDate(reminder.created_at)}</p>
+      </div>
+      <div class="reminder-actions">
+        <button class="btn" type="button" data-dismiss="${reminder.id}">Dismiss</button>
+        <a class="btn btn-primary" href="/groups/${reminder.group_id}">Open group</a>
+      </div>
+    </article>`).join("");
+}
+
+byId("reminders").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-dismiss]");
+  if (!button) return;
+  withBusy(button, async () => {
+    await api.post(`/api/reminders/${button.dataset.dismiss}/dismiss`);
+    toast("Reminder dismissed");
+    renderReminders(await loadReminders());
+  });
+});
+
+loadReminders().then(renderReminders).catch((error) => toast(error.message, "error"));
+
 async function loadDashboard() {
   try {
     const [data, { groups }] = await Promise.all([api.get("/api/dashboard"), api.get("/api/groups")]);

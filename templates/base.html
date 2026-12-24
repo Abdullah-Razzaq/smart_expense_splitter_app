@@ -23,6 +23,7 @@
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
     <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3.500v17l2-1.500 2 1.500 2-1.500 2 1.500 2-1.500 2 1.500v-17l-2 1.500-2-1.500-2 1.500-2-1.500-2 1.500zM9 9.500h6M9 13.500h6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500a2.200 2.200 0 0 0 4 0"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
   </svg>
 
@@ -42,7 +43,8 @@
       {% if user %}
       <nav aria-label="Main">
         <a class="nav-link" href="/dashboard" {% if request.path == '/dashboard' %}aria-current="page"{% endif %}>
-          <svg class="icon"><use href="#i-home"/></svg>Dashboard
+          <svg class="icon"><use href="#i-home"/></svg><span class="name">Dashboard</span>
+          <span class="badge" id="reminder-badge" hidden></span>
         </a>
         <h2 class="nav-heading">Groups</h2>
         <div id="sidebar-groups"></div>

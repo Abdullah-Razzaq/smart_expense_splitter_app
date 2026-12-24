@@ -19,7 +19,7 @@ async function loadGroup() {
 }
 
 /* Refresh after a change: this page and the balance dots in the sidebar. */
-const refresh = () => Promise.all([loadGroup(), loadSidebarGroups()]);
+const refresh = () => Promise.all([loadGroup(), loadSidebarGroups(), loadReminders()]);
 
 function renderMeta() {
   const parts = [state.group.description, `${plural(state.members.length, "member")}, created by ${personName(state.group.created_by, state.group.created_by_name, "you")}`];
@@ -36,11 +36,17 @@ function renderPlan() {
     const mine = payment.from_id === CURRENT_USER_ID || payment.to_id === CURRENT_USER_ID;
     const from = personName(payment.from_id, payment.from_name);
     const to = personName(payment.to_id, payment.to_name, "you");
+    const owedToMe = payment.to_id === CURRENT_USER_ID;
+    const reminded = !payment.reminded_at ? "" : owedToMe
+      ? `You sent a reminder on ${formatDate(payment.reminded_at)}`
+      : `${payment.to_name} reminded you on ${formatDate(payment.reminded_at)}`;
     return `
       <li class="${mine ? "mine" : ""}">
         <div class="transfer">${avatar(payment.from_name)}<span class="transfer-line"></span>${avatar(payment.to_name)}
-          <p>${esc(from)} ${from === "You" ? "pay" : "pays"} ${esc(to)}</p></div>
-        <div class="plan-foot"><strong>${money(payment.amount)}</strong>
+          <p>${esc(from)} ${from === "You" ? "pay" : "pays"} ${esc(to)}<strong>${money(payment.amount)}</strong></p></div>
+        ${reminded ? `<p class="muted">${esc(reminded)}</p>` : ""}
+        <div class="plan-foot">
+          ${payment.can_remind ? `<button class="btn" type="button" data-remind="${i}"><svg class="icon"><use href="#i-bell"/></svg>Remind</button>` : ""}
           <button class="btn" type="button" data-settle="${i}"><svg class="icon"><use href="#i-check"/></svg>Mark as settled</button></div>
       </li>`;
   }).join("") : '<li class="all-square"><svg class="icon"><use href="#i-check"/></svg>All settled up</li>';
@@ -123,6 +129,37 @@ byId("plan").addEventListener("click", (event) => {
       toast(`${money(payment.amount)} from ${payment.from_name} to ${payment.to_name} settled`);
     } finally {
       await refresh(); // also after a refusal, because someone else may have settled it
+    }
+  });
+});
+
+// ---------- Payment reminders ----------
+const reminderModal = byId("reminder-modal");
+const reminderForm = byId("reminder-form");
+let remindPayment = null;
+
+byId("plan").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remind]");
+  if (!button) return;
+  remindPayment = state.settlement_plan[button.dataset.remind];
+  const { from_name: name, amount } = remindPayment;
+  byId("reminder-text").textContent = `${name} will see this on their dashboard, with the ${money(amount)} they owe you.`;
+  reminderForm.elements.message.value =
+    `Hi ${name.split(" ")[0]}, please pay me back when you can. Thanks!`;
+  reminderModal.showModal();
+  reminderForm.elements.message.focus();
+});
+
+reminderForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  withBusy(reminderForm.querySelector("[type=submit]"), async () => {
+    try {
+      await api.post(`/api/groups/${groupId}/remind`,
+        { debtor_id: remindPayment.from_id, message: reminderForm.elements.message.value });
+      toast(`Reminder sent to ${remindPayment.from_name}`);
+    } finally {
+      reminderModal.close();
+      await refresh();
     }
   });
 });

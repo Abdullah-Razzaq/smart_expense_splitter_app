@@ -44,6 +44,24 @@
   </section>
 </div>
 
+<dialog class="modal modal-small" id="reminder-modal" aria-labelledby="reminder-title">
+  <form id="reminder-form" novalidate>
+    <div class="modal-head">
+      <h2 id="reminder-title">Send a reminder</h2>
+      <button class="icon-btn" type="button" data-close-modal aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <p id="reminder-text"></p>
+      <label class="field"><span>Message <em>optional</em></span>
+        <textarea name="message" rows="3" maxlength="200"></textarea></label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close-modal>Cancel</button>
+      <button class="btn btn-primary" type="submit">Send reminder</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="modal" id="expense-modal" aria-labelledby="expense-title">
   <form id="expense-form" novalidate>
     <div class="modal-head">

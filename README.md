@@ -1,6 +1,6 @@
 # Hisaab: Smart Expense Splitter & Budget Tracker
 
-Split shared costs, see who owes whom, settle up in the fewest payments the app can find, and track your own spending. Built with Flask, SQLite, plain HTML/CSS/JavaScript and Chart.js.
+Split shared costs, see who owes whom, settle up in the fewest payments the app can find, remind people to pay you back, and track your own spending. Built with Flask, SQLite, plain HTML/CSS/JavaScript and Chart.js.
 
 ## Run it
 
@@ -72,5 +72,6 @@ If it is installed somewhere else, set `TESSERACT_CMD` to the full path of the p
 - **Sessions:** Flask keeps the user id in a signed, HttpOnly cookie. It cannot be changed without the secret key, which is generated on first run in `.secret_key`. The user is looked up in the database on every request.
 - **CSRF:** the cookie is `SameSite=Lax`, so other sites cannot send it with POST or DELETE requests.
 - **Double settlement:** the server locks the database, checks the current balances, and refuses a payment larger than the debt. Two people pressing "Mark as settled" together cannot record it twice.
+- **Reminders:** you can only remind someone who owes you in the current settle-up plan. The server works out the amount, and allows one reminder per person per group every 24 hours. The other person sees it on their dashboard until they dismiss it or the debt is settled. Reminders stay inside the app; it does not send emails or SMS.
 - **Permissions:** only members can see a group. Any member can add or delete expenses; only the creator can delete the group.
 - **Spending** on the dashboard means your own share, not the full bills you paid.
