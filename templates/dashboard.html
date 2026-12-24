@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Dashboard</h1>
+  <button class="btn btn-primary" type="button" data-open-group-modal><svg class="icon"><use href="#i-plus"/></svg>New group</button>
+</div>
+
+<div id="dashboard" aria-busy="true">
+  <div class="row row-kpi">
+    <section class="card balance" aria-labelledby="net-label">
+      <div>
+        <h2 class="label" id="net-label">Net balance</h2>
+        <p class="figure" id="net-balance">&nbsp;</p>
+        <p class="muted" id="net-note">Loading your balances</p>
+      </div>
+      <div class="scale">
+        <div class="scale-bar" id="scale-bar" aria-hidden="true"><i class="scale-owe"></i><i class="scale-owed"></i></div>
+        <div class="scale-ends">
+          <div><span class="label">You owe</span><strong class="negative" id="you-owe">&nbsp;</strong></div>
+          <div><span class="label">You are owed</span><strong class="positive" id="owed-to-you">&nbsp;</strong></div>
+        </div>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="month-label">
+      <h2 class="label" id="month-label">Your spending this month</h2>
+      <p class="figure" id="month-spend">&nbsp;</p>
+      <p class="muted" id="month-note">&nbsp;</p>
+    </section>
+  </div>
+
+  <div class="row row-charts">
+    <section class="card">
+      <div class="card-head"><h2>Spending by category</h2><p class="muted">Your share, last six months</p></div>
+      <div class="donut">
+        <div class="donut-chart" id="donut-box">
+          <canvas id="category-chart" role="img" aria-label="Doughnut chart of your spending by category. The list beside it has every value."></canvas>
+          <div class="donut-total"><strong id="category-total"></strong><span>total</span></div>
+        </div>
+        <ul class="legend" id="category-legend"></ul>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Monthly spending</h2><p class="muted">Your share of every expense</p></div>
+      <div class="bar-chart" id="bar-box"><canvas id="trend-chart" role="img" aria-label="Bar chart of your spending in each of the last six months"></canvas></div>
+      <table class="sr-only"><caption>Your spending per month</caption><thead><tr><th>Month</th><th>Spent</th></tr></thead><tbody id="trend-table"></tbody></table>
+    </section>
+  </div>
+
+  <div class="row row-lists">
+    <section aria-labelledby="groups-title">
+      <h2 class="section-title" id="groups-title">Your groups</h2>
+      <div class="group-grid" id="group-grid"></div>
+    </section>
+    <section class="card" aria-labelledby="recent-title">
+      <div class="card-head"><h2 id="recent-title">Recent expenses</h2></div>
+      <ul class="activity" id="recent-list"></ul>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"
+        integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

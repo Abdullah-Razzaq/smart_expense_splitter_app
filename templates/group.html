@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 id="group-name">{{ group.name }}</h1>
+    <p class="muted" id="group-meta">{{ group.description }}</p>
+  </div>
+  <div class="actions">
+    {% if group.created_by == user.id %}
+    <button class="btn" type="button" id="delete-group"><svg class="icon"><use href="#i-trash"/></svg>Delete group</button>
+    {% endif %}
+    <button class="btn btn-primary" type="button" id="open-expense"><svg class="icon"><use href="#i-plus"/></svg>Add expense</button>
+  </div>
+</div>
+
+<div class="group-layout" id="group-page" data-group-id="{{ group.id }}" aria-busy="true">
+  <div class="group-side">
+    <section class="card">
+      <div class="card-head"><h2>Settle up</h2><p class="muted" id="plan-note">Working out who pays whom</p></div>
+      <ul class="plan" id="plan"></ul>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Balances</h2></div>
+      <ul class="balances" id="balances"></ul>
+      <form class="add-member" id="member-form" novalidate>
+        <label class="field"><span>Add a member by email</span>
+          <span class="input-row">
+            <input type="email" name="email" maxlength="120" placeholder="friend@example.com" autocomplete="off" required>
+            <button class="btn" type="submit">Add</button>
+          </span></label>
+      </form>
+    </section>
+    <section class="card" id="settlements-card" hidden>
+      <div class="card-head"><h2>Past settlements</h2></div>
+      <ul class="settlements" id="settlements"></ul>
+    </section>
+  </div>
+
+  <section class="card ledger">
+    <div class="card-head"><h2>Expenses</h2><p class="muted" id="ledger-note"></p></div>
+    <div id="expenses"></div>
+  </section>
+</div>
+
+<dialog class="modal" id="expense-modal" aria-labelledby="expense-title">
+  <form id="expense-form" novalidate>
+    <div class="modal-head">
+      <h2 id="expense-title">Add expense</h2>
+      <button class="icon-btn" type="button" data-close-modal aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="scan">
+        <label class="dropzone" id="dropzone">
+          <input class="sr-only" type="file" id="receipt-input" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+          <svg class="icon" id="scan-icon"><use href="#i-receipt"/></svg>
+          <span class="spinner" id="scan-spinner" hidden></span>
+          <span><strong id="scan-title">Scan a receipt to fill this in</strong>
+            <span class="muted" id="scan-text">Drop an image here or choose one. PNG, JPG or WEBP, up to 5 MB.</span></span>
+        </label>
+        <button class="link-btn" type="button" id="remove-receipt" hidden>Remove receipt</button>
+        <div class="paste" id="paste-box" hidden>
+          <label class="field"><span>Receipt text</span>
+            <textarea id="paste-text" rows="4" maxlength="10000" placeholder="Pizza House&#10;Date: 14/11/2026&#10;Grand total 2,450.00"></textarea></label>
+          <button class="btn" type="button" id="paste-read">Fill in from text</button>
+        </div>
+      </div>
+
+      <label class="field"><span>Title</span>
+        <input name="title" maxlength="100" placeholder="Groceries" autocomplete="off" required></label>
+      <div class="field-pair">
+        <label class="field"><span>Amount (Rs)</span>
+          <input type="number" name="amount" min="0.01" max="1000000000" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
+        <label class="field"><span>Date</span>
+          <input type="date" name="expense_date" min="2000-01-01" max="{{ today }}" value="{{ today }}" required></label>
+      </div>
+      <div class="field-pair">
+        <label class="field"><span>Category</span>
+          <select name="category">{% for category in categories %}<option>{{ category }}</option>{% endfor %}</select></label>
+        <label class="field"><span>Paid by</span><select name="paid_by" id="paid-by"></select></label>
+      </div>
+
+      <fieldset class="split">
+        <legend>Split</legend>
+        <div class="segments">
+          <label><input type="radio" name="split_type" value="equal" checked><span>Equal</span></label>
+          <label><input type="radio" name="split_type" value="exact"><span>Exact</span></label>
+          <label><input type="radio" name="split_type" value="percent"><span>Percentage</span></label>
+        </div>
+        <ul class="split-rows" id="split-rows"></ul>
+        <div class="remaining" id="remaining" aria-live="polite">
+          <span id="remaining-text"></span>
+          <button class="link-btn" type="button" id="fill-rest">Share the rest evenly</button>
+          <div class="meter" aria-hidden="true"><i id="remaining-meter"></i></div>
+        </div>
+      </fieldset>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close-modal>Cancel</button>
+      <button class="btn btn-primary" type="submit">Add expense</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/group.js') }}"></script>{% endblock %}

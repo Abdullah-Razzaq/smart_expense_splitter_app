@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+
+{% block body %}
+<main class="auth">
+  <section class="auth-story">
+    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>{{ app_name }}</span>
+    <h1>One dinner, four people, nobody left guessing.</h1>
+    <div class="paper-wrap" aria-hidden="true">
+      <div class="paper">
+        <p class="paper-title">Baltit Cafe, Karimabad</p>
+        <dl>
+          <div><dt>4 Chapshuro</dt><dd>2,400</dd></div>
+          <div><dt>2 Yak burger</dt><dd>2,360</dd></div>
+          <div><dt>4 Apricot juice</dt><dd>1,800</dd></div>
+          <div><dt>1 Walnut cake</dt><dd>2,200</dd></div>
+          <div class="paper-total"><dt>Total</dt><dd>Rs 8,760</dd></div>
+        </dl>
+        <ul class="paper-split">
+          <li><b>Hamza</b>2,190</li><li><b>Ali</b>2,190</li><li><b>Sara</b>2,190</li><li><b>Omar</b>2,190</li>
+        </ul>
+      </div>
+    </div>
+    <p class="auth-note">Scan the receipt, split it any way you like, and see the fewest payments that settle everyone up.</p>
+  </section>
+
+  <section class="auth-panel">
+    <button class="icon-btn auth-theme" type="button" data-theme-toggle aria-label="Switch between light and dark mode">
+      <svg class="icon"><use href="#i-theme"/></svg>
+    </button>
+    <div class="auth-box">
+      <div class="tabs" role="tablist" aria-label="Account">
+        <button role="tab" type="button" id="tab-login" aria-controls="login-form" aria-selected="true">Sign in</button>
+        <button role="tab" type="button" id="tab-register" aria-controls="register-form" aria-selected="false" tabindex="-1">Create account</button>
+      </div>
+
+      <form id="login-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
+        <label class="field"><span>Email</span>
+          <input type="email" name="email" autocomplete="email" required></label>
+        <label class="field"><span>Password</span>
+          <input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+        <div class="demo">
+          <p><strong>Just looking around?</strong><br>
+            Use <code>demo@example.com</code> with password <code>password123</code>.</p>
+          <button class="btn" type="button" id="try-demo">Try demo</button>
+        </div>
+      </form>
+
+      <form id="register-form" role="tabpanel" aria-labelledby="tab-register" novalidate hidden>
+        <label class="field"><span>Name</span>
+          <input name="name" maxlength="60" autocomplete="name" required></label>
+        <label class="field"><span>Email</span>
+          <input type="email" name="email" maxlength="120" autocomplete="email" required></label>
+        <label class="field"><span>Password</span>
+          <input type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+          <small>At least 8 characters</small></label>
+        <button class="btn btn-primary btn-block" type="submit">Create account</button>
+      </form>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const tabs = [...document.querySelectorAll("[role=tab]")];
+
+  function selectTab(tab) {
+    tabs.forEach((item) => {
+      const active = item === tab;
+      item.setAttribute("aria-selected", active);
+      item.tabIndex = active ? 0 : -1;
+      document.getElementById(item.getAttribute("aria-controls")).hidden = !active;
+    });
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => selectTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const other = tabs[1 - i];
+      selectTab(other);
+      other.focus();
+    });
+  });
+
+  function handleAuth(form, path, message) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!checkForm(form)) return;
+      const button = form.querySelector("[type=submit]");
+      await withBusy(button, async () => {
+        const { user } = await api.post(path, Object.fromEntries(new FormData(form)));
+        toastAfterLoad(message(user));
+        location.href = "/dashboard";
+      });
+    });
+  }
+  const loginForm = document.getElementById("login-form");
+  handleAuth(loginForm, "/api/auth/login", (user) => `Signed in as ${user.name}`);
+  handleAuth(document.getElementById("register-form"), "/api/auth/register", () => "Account created");
+
+  document.getElementById("try-demo").addEventListener("click", () => {
+    loginForm.elements.email.value = "demo@example.com";
+    loginForm.elements.password.value = "password123";
+    loginForm.requestSubmit();
+  });
+</script>
+{% endblock %}

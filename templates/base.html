@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name }}{% endblock %} | {{ app_name }} expense splitter</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234F46E5'/%3E%3Cpath d='M8 12h16M8 20h16' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script>
+    // Runs before the page paints, so a dark-mode visitor never sees a white flash.
+    document.documentElement.dataset.theme = localStorage.getItem("theme")
+      || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h10M17 8.500l3.500 3.500-3.500 3.500"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3.500v17l2-1.500 2 1.500 2-1.500 2 1.500 2-1.500 2 1.500v-17l-2 1.500-2-1.500-2 1.500-2-1.500-2 1.500zM9 9.500h6M9 13.500h6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  </svg>
+
+  {% block body %}
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <button class="icon-btn" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
+      <svg class="icon"><use href="#i-menu"/></svg>
+    </button>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>{{ app_name }}</a>
+  </header>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>{{ app_name }}</a>
+      {% if user %}
+      <nav aria-label="Main">
+        <a class="nav-link" href="/dashboard" {% if request.path == '/dashboard' %}aria-current="page"{% endif %}>
+          <svg class="icon"><use href="#i-home"/></svg>Dashboard
+        </a>
+        <h2 class="nav-heading">Groups</h2>
+        <div id="sidebar-groups"></div>
+        <button class="nav-link" type="button" data-open-group-modal>
+          <svg class="icon"><use href="#i-plus"/></svg>New group
+        </button>
+      </nav>
+      {% endif %}
+      <div class="sidebar-foot">
+        <button class="nav-link" type="button" data-theme-toggle>
+          <svg class="icon"><use href="#i-theme"/></svg><span data-theme-label>Dark mode</span>
+        </button>
+        {% if user %}
+        <div class="account">
+          <div class="account-text"><strong>{{ user.name }}</strong><span>{{ user.email }}</span></div>
+          <button class="icon-btn" id="logout" type="button" aria-label="Sign out" title="Sign out">
+            <svg class="icon"><use href="#i-logout"/></svg>
+          </button>
+        </div>
+        {% endif %}
+      </div>
+    </aside>
+    <main class="main" id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+  </div>
+
+  {% if user %}
+  <dialog class="modal modal-small" id="group-modal" aria-labelledby="group-modal-title">
+    <form id="group-form" novalidate>
+      <div class="modal-head">
+        <h2 id="group-modal-title">New group</h2>
+        <button class="icon-btn" type="button" data-close-modal aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <label class="field"><span>Name</span>
+          <input name="name" maxlength="60" placeholder="Flat 4B" required autocomplete="off"></label>
+        <label class="field"><span>Description <em>optional</em></span>
+          <input name="description" maxlength="200" placeholder="Rent and shared bills" autocomplete="off"></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close-modal>Cancel</button>
+        <button class="btn btn-primary" type="submit">Create group</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal modal-small" id="confirm-modal" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <form method="dialog">
+      <div class="modal-head"><h2 id="confirm-title"></h2></div>
+      <div class="modal-body"><p id="confirm-text"></p></div>
+      <div class="modal-foot">
+        <button class="btn" value="cancel">Cancel</button>
+        <button class="btn btn-danger" value="confirm" id="confirm-action"></button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+  {% endblock %}
+
+  <div class="toasts" id="toasts" popover="manual" role="status" aria-live="polite"></div>
+  <script>window.CURRENT_USER_ID = {{ (user.id if user else none)|tojson }};</script>
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  {% with messages = get_flashed_messages() %}{% if messages %}
+  <script>{{ messages|tojson }}.forEach((message) => toast(message, "error"));</script>
+  {% endif %}{% endwith %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>
